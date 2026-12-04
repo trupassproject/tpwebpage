@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src https://uemspezaqxmkhenimwuf.supabase.co; form-action 'none'; base-uri 'self'; object-src 'none'">
+<meta name="robots" content="noindex">
+<title>Members area | TruPASS</title>
+<meta name="description" content="The TruPASS members area: documents for consortium members only.">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Serif:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .members { padding: 64px 0 96px; }
+  .login { max-width: 420px; }
+  .login label { display: block; font-weight: 500; margin: 0 0 6px; }
+  .login input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; margin: 0 0 18px; }
+  .login input:focus { outline: 3px solid var(--green); outline-offset: 1px; }
+  .btn { font: inherit; font-weight: 500; background: var(--navy); color: #fff; border: 1px solid var(--navy); border-radius: 999px; padding: 8px 22px; cursor: pointer; }
+  .btn:hover { background: var(--navy-deep); }
+  .btn.ghost { background: transparent; color: var(--navy); }
+  .btn.ghost:hover { background: var(--mist); }
+  .msg { min-height: 1.6em; color: #A3123A; margin: 14px 0 0; }
+  .msg.ok { color: var(--green-text); }
+  .msg a { color: inherit; }
+  .privacy { color: var(--muted); font-size: 0.9rem; margin: 14px 0 0; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .who { max-width: 820px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .docs { list-style: none; margin: 0; padding: 0; max-width: 820px; }
+  .docs li { padding: 24px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: start; }
+  .docs h2 { font-size: 1.35rem; max-width: none; }
+  .docs .meta { grid-column: 1; display: flex; gap: 14px; align-items: center; font-size: 0.95rem; color: var(--muted); }
+  .docs p { grid-column: 1; margin: 0; color: var(--muted); }
+  .docs .btn { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  @media (max-width: 640px) { .docs li { grid-template-columns: 1fr; } .docs .btn { grid-column: 1; grid-row: auto; justify-self: start; } }
+  .later { margin-top: 56px; max-width: 66ch; color: var(--muted); }
+  .later h3 { font-family: var(--sans); font-size: 1.05rem; font-weight: 600; color: var(--navy); margin-bottom: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="index.html#top" aria-label="TruPASS home"><img src="assets/trupass-logo.webp" alt="TruPASS" width="117" height="40"></a>
+    <nav aria-label="Main">
+      <ul>
+        <li class="sec"><a href="index.html#challenge">Challenge</a></li>
+        <li class="sec"><a href="index.html#approach">Approach</a></li>
+        <li class="sec"><a href="index.html#goals">Goals</a></li>
+        <li class="sec"><a href="index.html#manifesto">Manifesto</a></li>
+        <li class="sec"><a href="index.html#partners">Partners</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a class="news-link" aria-current="page" href="members.html">Members area</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="page-head">
+    <div class="wrap">
+      <h1>Members area</h1>
+      <p>Documents for TruPASS consortium members only. Enter your e-mail address and we send you a login link. There is no password.</p>
+    </div>
+  </div>
+
+  <div class="members">
+    <div class="wrap">
+
+      <form class="login" id="login" novalidate>
+        <label for="email">Your e-mail address</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" required>
+        <button class="btn" id="send" type="submit">Send me a login link</button>
+        <p class="msg" id="login-msg" role="alert"></p>
+        <p class="privacy">This is a test version. The address you enter is sent to Supabase (database in the EU, Stockholm), run for this test by Regen Studio, only to check the members list and send the link.</p>
+      </form>
+
+      <div id="area" hidden>
+        <div class="who">
+          <span>Logged in as <strong id="who"></strong>. You see these documents because you are a consortium member.</span>
+          <button class="btn ghost" id="logout" type="button">Log out</button>
+        </div>
+        <ul class="docs" id="docs"></ul>
+        <p class="msg" id="area-msg" role="alert"></p>
+        <div class="later">
+          <h3>Coming to the members area</h3>
+          <p>Tools from the TruPASS communication kit, such as a generator for social media images with the project logo, and the AI skills to download.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><strong>TruPASS</strong> is funded by <a href="https://www.nwo.nl/en" target="_blank" rel="noopener">NWO</a> under the KIC Mission: Digital Identities programme, grant no. KICH1.DI01.24.007.</p>
+      <p>&copy; 2026 TruPASS consortium</p>
+    </div>
+    <div>
+      <p><strong>Contact</strong><br>Dr. Baris Ozkan, project leader<br><a href="https://www.tue.nl/en/" target="_blank" rel="noopener">Eindhoven University of Technology</a><br><a href="mailto:b.ozkan@tue.nl">b.ozkan@tue.nl</a></p>
+      <p><strong>Follow</strong><br><a href="https://www.linkedin.com/company/trupassproject" target="_blank" rel="noopener">TruPASS on LinkedIn</a></p>
+    </div>
+  </div>
+</footer>
+
+<script src="js/members.js"></script>
+</body>
+</html>

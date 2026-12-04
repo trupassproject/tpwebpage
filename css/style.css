@@ -49,6 +49,13 @@
   .news-link { border: 1px solid var(--navy); border-radius: 999px; padding: 6px 16px; }
   .news-link:hover, .news-link[aria-current="page"] { background: var(--navy); color: #fff !important; }
   @media (max-width: 820px) { nav li.sec { display: none; } }
+  @media (max-width: 480px) {
+    header.site .wrap { gap: 12px; padding: 0 16px; }
+    .brand img { height: 32px; }
+    nav ul { gap: 14px; }
+    nav a { font-size: 0.9rem; }
+    .news-link { padding: 5px 12px; }
+  }
 
   /* News page */
   .page-head { background: var(--navy); color: #fff; padding: 64px 0 72px; }
