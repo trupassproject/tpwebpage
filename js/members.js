@@ -12,12 +12,18 @@
   };
 
   // Each login token lasts eight hours; the stored refresh token renews it, so a member stays logged in on this browser until "Log out".
+  // Returns false when there is no usable login. Only a refusal by the server ends the stored login, not a network fault.
   async function renew() {
-    if (!session || !session.refresh) return false;
+    // Another tab may have renewed or logged out already: a refresh token can be used once.
+    const stored = store.get();
+    if (!stored || !stored.refresh) return false;
+    session = stored;
+    if (session.expires > Date.now() + 60000) return true;
     try {
       const res = await fetch(API + "/auth/v1/token?grant_type=refresh_token", {
         method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh })
       });
+      if (res.status === 400 || res.status === 401) store.set(null);
       if (!res.ok) return false;
       const { access_token, refresh_token, expires_in } = await res.json();
       session = { token: access_token, refresh: refresh_token, email: session.email, expires: Date.now() + expires_in * 1000 };
@@ -27,8 +33,10 @@
   }
 
   async function call(path, opts = {}) {
-    if (session && session.expires < Date.now() + 60000) await renew();
-    if (!session || session.expires < Date.now()) { signOut(true); throw new Error("expired"); }
+    if (session && session.expires < Date.now() + 60000 && !(await renew())) {
+      if (!store.get()) { signOut(true); throw new Error("expired"); }
+    }
+    if (!session) { signOut(true); throw new Error("expired"); }
     const headers = { apikey: KEY, ...(opts.headers || {}) };
     if (session) headers.Authorization = "Bearer " + session.token;
     const res = await fetch(API + path, { ...opts, headers });
@@ -86,10 +94,12 @@
     }
   }
 
-  function signOut(expired) {
+  async function signOut(expired) {
+    if (!expired && session && session.expires < Date.now() + 60000) await renew();
     const token = session && session.token;
     session = null; store.set(null);
-    if (token && !expired) fetch(API + "/auth/v1/logout", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token } }).catch(() => {});
+    // scope=local: end this login only, not the same person's logins elsewhere in the shared database.
+    if (token && !expired) fetch(API + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token } }).catch(() => {});
     show(false);
     say(expired ? "Your login has ended. Ask for a new login link." : "");
   }
@@ -106,7 +116,7 @@
     m.className = "msg ok";
     const a = document.createElement("a");
     a.href = "mailto:b.ozkan@tue.nl"; a.textContent = "b.ozkan@tue.nl";
-    m.replaceChildren("If " + email + " is on the TruPASS members list, a login link is on its way. Open it on this device; it works once. No mail within a few minutes? Then your address is probably not on the list: please contact the project leader, Baris Ozkan (", a, "), to be added.");
+    m.replaceChildren("If " + email + " is on the TruPASS members list, a login link is on its way. Open it on this device; it works once. No mail within a few minutes? Then your address is probably not on the list (or you asked several times: wait an hour): please contact the project leader, Baris Ozkan (", a, "), to be added.");
   }
 
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -116,17 +126,13 @@
     const email = $("email").value.trim().toLowerCase();
     say("");
     if (!EMAIL.test(email)) { say("Enter a complete e-mail address."); return; }
-    const back = location.origin + location.pathname;
     $("send").disabled = true;
     try {
-      // create_user false: only addresses on the members list get a link; nobody can add themselves.
-      const res = await fetch(API + "/auth/v1/otp?redirect_to=" + encodeURIComponent(back), {
-        method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, create_user: false })
+      // The server checks the members list and mails the link; it answers every address the same way.
+      const res = await fetch(API + "/functions/v1/trupass-login", {
+        method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email })
       });
       if (res.ok) { sent(email); return; }
-      const err = await res.json().catch(() => ({}));
-      if (err.error_code === "otp_disabled" || err.error_code === "signup_disabled") { sent(email); return; }
-      if (res.status === 429) { say("Too many login links were asked for just now. Please try again in a few minutes."); return; }
       say("The login link could not be sent. Please try again.");
     } catch {
       say("The members area cannot be reached right now. Please try again.");
@@ -135,38 +141,44 @@
     }
   });
 
-  // Coming back from the e-mailed link: the login arrives in the address after "#". Read it, then remove it.
-  async function fromLink() {
-    if (!location.hash || location.hash.length < 2) return false;
-    const h = new URLSearchParams(location.hash.slice(1));
+  // Coming back from the e-mailed link: the one-time code arrives after "#". Read it, remove it from the address bar,
+  // and use it only when the member clicks, so a mail scanner that opens the link does not use it up.
+  function fromLink() {
+    const hash = new URLSearchParams(location.hash.slice(1)).get("th");
+    if (!hash) return false;
     history.replaceState(null, "", location.pathname + location.search);
-    if (h.get("error")) {
-      say(h.get("error_code") === "otp_expired" ? "This login link has expired or was already used. Ask for a new one." : "This login link does not work. Ask for a new one.");
-      return true;
-    }
-    const token = h.get("access_token");
-    if (!token) return false;
-    try {
-      const res = await fetch(API + "/auth/v1/user", { headers: { apikey: KEY, Authorization: "Bearer " + token } });
-      if (!res.ok) throw new Error("user");
-      const user = await res.json();
-      session = { token, refresh: h.get("refresh_token"), email: user.email, expires: Date.now() + Number(h.get("expires_in") || 3600) * 1000 };
-      store.set(session);
-      show(true);
-      loadDocs();
-    } catch {
-      say("This login link does not work. Ask for a new one.");
-    }
+    $("login").hidden = true;
+    $("confirm").hidden = false;
+    $("enter").addEventListener("click", async () => {
+      $("enter").disabled = true;
+      try {
+        const res = await fetch(API + "/auth/v1/verify", {
+          method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ type: "email", token_hash: hash })
+        });
+        if (!res.ok) throw new Error("verify");
+        const data = await res.json();
+        session = { token: data.access_token, refresh: data.refresh_token, email: data.user.email, expires: Date.now() + data.expires_in * 1000 };
+        store.set(session);
+        $("confirm").hidden = true;
+        show(true);
+        loadDocs();
+      } catch {
+        $("confirm").hidden = true;
+        show(false);
+        say("This login link has expired or was already used. Ask for a new one.");
+      }
+    });
     return true;
   }
 
   $("logout").addEventListener("click", () => signOut(false));
 
   (async () => {
-    if (await fromLink()) return;
+    addEventListener("hashchange", () => { if (location.hash.startsWith("#th=")) location.reload(); });
+    if (fromLink()) return;
     const saved = store.get();
     if (!saved) return;
     session = saved;
-    if (saved.expires > Date.now() + 60000 || await renew()) { show(true); loadDocs(); } else { session = null; store.set(null); }
+    if (saved.expires > Date.now() + 60000 || await renew()) { show(true); loadDocs(); } else { session = null; if (store.get()) say("The members area cannot be reached right now. Reload to try again."); }
   })();
 })();
